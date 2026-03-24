@@ -7,7 +7,7 @@ import { log } from "console";
 import { createNotification } from "./notification.service";
 
 export const createPostInDB = async (userId: string, data: CreatePostData): Promise<PostAttributes> => {
-  let { title, content_text, image_url, category_id } = data;
+  let { title, content_text, image_url, category_id, location, tags, song } = data;
 
   if (!category_id) {
     const generalCategory = await Category.findOne({ where: { slug: "general" } });
@@ -21,6 +21,9 @@ export const createPostInDB = async (userId: string, data: CreatePostData): Prom
     image_url,
     category_id,
     user_id: userId,
+    location: location || null,
+    tags: tags || null,
+    song: song || null,
     is_published: true,
   });
 
@@ -36,6 +39,11 @@ export const createPostInDB = async (userId: string, data: CreatePostData): Prom
       include: [
         "created_at",
         [sequelize.literal("0"), "likes_count"],
+        [sequelize.literal("0"), "love_count"],
+        [sequelize.literal("0"), "funny_count"],
+        [sequelize.literal("0"), "fire_count"],
+        [sequelize.literal("0"), "wow_count"],
+        [sequelize.literal("null"), "user_reaction_type"],
         [sequelize.literal("0"), "dislikes_count"],
         [sequelize.literal("0"), "comments_count"],
       ],
@@ -56,13 +64,18 @@ export const getPostsByUsernameFromDB = async (username: string, currentUserId?:
     }],
     attributes: {
       include: [
-        'id', 'title', 'content_text', 'image_url',
+        'id', 'title', 'content_text', 'image_url', 'location', 'tags', 'song',
         [Sequelize.col('Post.created_at'), 'created_at'],
         [Sequelize.col('Post.updated_at'), 'updated_at'],
-        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id")`), 'likes_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."type" = 'like')`), 'likes_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."type" = 'love')`), 'love_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."type" = 'funny')`), 'funny_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."type" = 'fire')`), 'fire_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."type" = 'wow')`), 'wow_count'],
         [Sequelize.literal(`(SELECT COUNT(*) FROM dislikes WHERE "dislikes"."post_id" = "Post"."id")`), 'dislikes_count'],
         [Sequelize.literal(`(SELECT COUNT(*) FROM comments WHERE "comments"."post_id" = "Post"."id")`), 'comments_count'],
         [Sequelize.literal(`EXISTS(SELECT 1 FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."user_id" = '${safeCurrentUserId}')`), 'user_has_liked'],
+        [Sequelize.literal(`(SELECT "type" FROM likes WHERE "likes"."post_id" = "Post"."id" AND "likes"."user_id" = '${safeCurrentUserId}' LIMIT 1)`), 'user_reaction_type'],
         [Sequelize.literal(`EXISTS(SELECT 1 FROM dislikes WHERE "dislikes"."post_id" = "Post"."id" AND "dislikes"."user_id" = '${safeCurrentUserId}')`), 'user_has_disliked']
       ]
     },
@@ -76,7 +89,7 @@ export const getPostsByUsernameFromDB = async (username: string, currentUserId?:
     },
     order: [[Sequelize.col('Post.created_at'), 'DESC']]
   });
-  return posts.map(p => p.get({ plain: true }) as PostType);
+  return posts.map(p => p.get({ plain: true }) as unknown as PostType);
 };
 
 export const getAllPostsFromDB = async (): Promise<PostType[]> => {
@@ -84,7 +97,14 @@ export const getAllPostsFromDB = async (): Promise<PostType[]> => {
     attributes: {
       include: [
         "created_at",
-        [sequelize.fn("COUNT", sequelize.col("likes.id")), "likes_count"],
+        "location",
+        "tags",
+        "song",
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'like' THEN 1 END)`), "likes_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'love' THEN 1 END)`), "love_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'funny' THEN 1 END)`), "funny_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'fire' THEN 1 END)`), "fire_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'wow' THEN 1 END)`), "wow_count"],
         [sequelize.fn("COUNT", sequelize.col("dislikes.id")), "dislikes_count"],
         [sequelize.fn("COUNT", sequelize.col("comments.id")), "comments_count"],
       ],
@@ -103,22 +123,34 @@ export const getAllPostsFromDB = async (): Promise<PostType[]> => {
     order: [["createdAt", "DESC"]],
   });
 
-return posts.map(post => {
-        const p = post.toJSON() as any;
-        return {
-            ...p,
-            likes_count: parseInt(p.likes_count, 10),
-            dislikes_count: parseInt(p.dislikes_count, 10),
-            comments_count: parseInt(p.comments_count, 10),
-        } as PostType;
-    });};
+  return posts.map(post => {
+    const p = post.toJSON() as any;
+    return {
+      ...p,
+      likes_count: parseInt(p.likes_count, 10),
+      love_count: parseInt(p.love_count || "0", 10),
+      funny_count: parseInt(p.funny_count || "0", 10),
+      fire_count: parseInt(p.fire_count || "0", 10),
+      wow_count: parseInt(p.wow_count || "0", 10),
+      dislikes_count: parseInt(p.dislikes_count, 10),
+      comments_count: parseInt(p.comments_count, 10),
+    } as PostType;
+  });
+};
 
 export const getFeedFromDB = async (userId: string): Promise<PostType[]> => {
   const posts = await Post.findAll({
     attributes: {
       include: [
         "created_at",
-        [sequelize.fn("COUNT", sequelize.col("likes.id")), "likes_count"],
+        "location",
+        "tags",
+        "song",
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'like' THEN 1 END)`), "likes_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'love' THEN 1 END)`), "love_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'funny' THEN 1 END)`), "funny_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'fire' THEN 1 END)`), "fire_count"],
+        [sequelize.literal(`COUNT(CASE WHEN "likes"."type" = 'wow' THEN 1 END)`), "wow_count"],
         [sequelize.fn("COUNT", sequelize.col("dislikes.id")), "dislikes_count"],
         [sequelize.fn("COUNT", sequelize.col("comments.id")), "comments_count"],
         [
@@ -126,6 +158,12 @@ export const getFeedFromDB = async (userId: string): Promise<PostType[]> => {
             `EXISTS(SELECT 1 FROM likes WHERE likes.post_id = "Post".id AND likes.user_id = '${userId}')`
           ),
           "user_has_liked",
+        ],
+        [
+          sequelize.literal(
+            `(SELECT "type" FROM likes AS user_likes WHERE user_likes.post_id = "Post".id AND user_likes.user_id = '${userId}' LIMIT 1)`
+          ),
+          "user_reaction_type",
         ],
         [
           sequelize.literal(
@@ -158,17 +196,22 @@ export const getFeedFromDB = async (userId: string): Promise<PostType[]> => {
     },
     group: ["Post.id", "author.id"],
     order: [["createdAt", "DESC"]],
-  });  
+  });
 
-return posts.map(post => {
-        const p = post.toJSON() as any;
-        return {
-            ...p,
-            likes_count: parseInt(p.likes_count, 10),
-            dislikes_count: parseInt(p.dislikes_count, 10),
-            comments_count: parseInt(p.comments_count, 10),
-        } as PostType;
-    });};
+  return posts.map(post => {
+    const p = post.toJSON() as any;
+    return {
+      ...p,
+      likes_count: parseInt(p.likes_count, 10),
+      love_count: parseInt(p.love_count || "0", 10),
+      funny_count: parseInt(p.funny_count || "0", 10),
+      fire_count: parseInt(p.fire_count || "0", 10),
+      wow_count: parseInt(p.wow_count || "0", 10),
+      dislikes_count: parseInt(p.dislikes_count, 10),
+      comments_count: parseInt(p.comments_count, 10),
+    } as PostType;
+  });
+};
 
 export const updatePostInDB = async (
   postId: string,
@@ -181,7 +224,7 @@ export const updatePostInDB = async (
   if (post.user_id !== userId) throw new Error("You are not authorized to update this post.");
 
   const updatedPost = await post.update(data);
-  return updatedPost.toJSON() as PostType;
+  return updatedPost.toJSON() as unknown as PostType;
 };
 
 export const deletePostInDB = async (postId: string, userId: string): Promise<void> => {
@@ -190,21 +233,39 @@ export const deletePostInDB = async (postId: string, userId: string): Promise<vo
   if (!post) throw new Error("Post not found.");
   if (post.user_id !== userId) throw new Error("You are not authorized to delete this post.");
 
+  // Delete all associated records first to satisfy foreign key constraints
+  await Comment.destroy({ where: { post_id: postId } });
+  await Like.destroy({ where: { post_id: postId } });
+  await Dislike.destroy({ where: { post_id: postId } });
+
   await post.destroy();
 };
 
-export const likePostInDB = async (userId: string, postId: string): Promise<void> => {
+export const likePostInDB = async (userId: string, postId: string, type: string = 'like'): Promise<void> => {
   await sequelize.transaction(async (t: Transaction) => {
     await Dislike.destroy({ where: { user_id: userId, post_id: postId }, transaction: t });
-    await Like.findOrCreate({ where: { user_id: userId, post_id: postId }, transaction: t });
+
+    const existingReaction = await Like.findOne({ where: { user_id: userId, post_id: postId }, transaction: t });
+
+    if (existingReaction) {
+      if (existingReaction.type === type) {
+        // Toggle off if they click the same reaction again
+        await existingReaction.destroy({ transaction: t });
+      } else {
+        // Change reaction type
+        await existingReaction.update({ type }, { transaction: t });
+      }
+    } else {
+      // Create new reaction
+      await Like.create({ user_id: userId, post_id: postId, type }, { transaction: t });
+    }
   });
-  const post = await Post.findByPk(postId,{attributes: ['user_id']})
-  if (post) 
-  {
-    await createNotification(post.user_id,userId,'like',postId)
+  const post = await Post.findByPk(postId, { attributes: ['user_id'] })
+  if (post && post.user_id !== userId) {
+    await createNotification(post.user_id, userId, 'like', postId) // keep 'like' string for notifications for simplicity
   }
-  console.log(`Post ${postId} liked by user ${userId}`);
-  
+  console.log(`Post ${postId} reacted with ${type} by user ${userId}`);
+
 };
 
 export const unlikePostInDB = async (userId: string, postId: string): Promise<void> => {
@@ -218,13 +279,12 @@ export const dislikePostInDB = async (userId: string, postId: string): Promise<v
     await Like.destroy({ where: { user_id: userId, post_id: postId }, transaction: t });
     await Dislike.findOrCreate({ where: { user_id: userId, post_id: postId }, transaction: t });
   });
-  const post = await Post.findByPk(postId,{attributes: ['user_id']})
-  if (post) 
-  {
-    await createNotification(post.user_id,userId,'dislike',postId)
+  const post = await Post.findByPk(postId, { attributes: ['user_id'] })
+  if (post) {
+    await createNotification(post.user_id, userId, 'dislike', postId)
   }
   console.log(`Post ${postId} disliked by user ${userId}`);
-  
+
 };
 
 export const undislikePostInDB = async (userId: string, postId: string): Promise<void> => {

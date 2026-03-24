@@ -12,11 +12,12 @@ export interface UserAttributes {
   bio: string | null;
   role: 'user' | 'admin';
   is_private: boolean;
+  is_verified: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-interface UserCreationAttributes extends Optional<UserAttributes, 'id' | 'name' | 'avatar_url' | 'bio' | 'role' | 'is_private' | 'createdAt' | 'updatedAt'> {}
+interface UserCreationAttributes extends Optional<UserAttributes, 'id' | 'name' | 'avatar_url' | 'bio' | 'role' | 'is_private' | 'is_verified' | 'createdAt' | 'updatedAt'> { }
 
 class User extends Model<UserAttributes, UserCreationAttributes> implements UserAttributes {
   public id!: string;
@@ -28,6 +29,7 @@ class User extends Model<UserAttributes, UserCreationAttributes> implements User
   public bio!: string | null;
   public role!: 'user' | 'admin';
   public is_private!: boolean;
+  public is_verified!: boolean;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 }
@@ -46,7 +48,7 @@ User.init(
     },
     name: {
       type: DataTypes.STRING,
-      allowNull: true, 
+      allowNull: true,
       defaultValue: 'anonymous',
     },
     email: {
@@ -62,7 +64,7 @@ User.init(
       allowNull: false,
     },
     avatar_url: {
-      type: DataTypes.TEXT, 
+      type: DataTypes.TEXT,
       allowNull: true,
     },
     bio: {
@@ -79,20 +81,26 @@ User.init(
       allowNull: false,
       defaultValue: false,
     },
+    is_verified: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
     createdAt: {
       type: DataTypes.DATE,
-      field: 'created_at', 
+      field: 'created_at',
     },
     updatedAt: {
       type: DataTypes.DATE,
-      field: 'updated_at', 
+      field: 'updated_at',
     },
   },
   {
     sequelize,
-    tableName: 'users', 
-    timestamps: true, 
-    underscored: true,  }
+    tableName: 'users',
+    timestamps: true,
+    underscored: true,
+  }
 );
 
 export default User;

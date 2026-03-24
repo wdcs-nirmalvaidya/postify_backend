@@ -2,15 +2,20 @@ import { PublicUser } from './user.types';
 
 export interface PostType {
   id: string;
-  user_id: string;
-  category_id: string;
   title: string;
   content_text: string | null;
   image_url: string | null;
-  is_published: boolean;
-  created_at: Date;
-  updated_at: Date;
-  author: PublicUser;
+  location?: string | null;
+  tags?: string[] | null;
+  song?: string | null;
+  created_at: string;
+  updated_at: string;
+  author: {
+    id: string;
+    username: string;
+    name: string;
+    avatar_url: string | null;
+  };
   likes_count: number;
   dislikes_count: number;
   comments_count: number;
@@ -20,9 +25,12 @@ export interface PostType {
 
 export interface CreatePostData {
   title: string;
-  content_text?: string | null;
-  image_url?: string | null;
+  content_text?: string;
+  image_url?: string;
   category_id?: string;
+  location?: string;
+  tags?: string[];
+  song?: string;
 }
 
 export interface CategoryType {

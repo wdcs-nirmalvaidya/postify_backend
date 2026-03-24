@@ -7,14 +7,16 @@ interface LikeAttributes {
     id: string;
     user_id: string;
     post_id: string;
+    type?: string;
 }
 
-interface LikeCreationAttributes extends Optional<LikeAttributes, 'id'> {}
+interface LikeCreationAttributes extends Optional<LikeAttributes, 'id'> { }
 
 class Like extends Model<LikeAttributes, LikeCreationAttributes> implements LikeAttributes {
     public id!: string;
     public user_id!: string;
     public post_id!: string;
+    public type!: string;
 
     public readonly createdAt!: Date;
     public readonly updatedAt!: Date;
@@ -30,7 +32,7 @@ Like.init({
         type: DataTypes.UUID,
         allowNull: false,
         references: {
-            model: User, 
+            model: User,
             key: 'id',
         },
     },
@@ -38,9 +40,14 @@ Like.init({
         type: DataTypes.UUID,
         allowNull: false,
         references: {
-            model: Post, 
+            model: Post,
             key: 'id',
         },
+    },
+    type: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'like',
     },
 }, {
     sequelize,

@@ -11,7 +11,7 @@ interface AuthRequest extends Request {
 
 export const searchUsers = async (req: AuthRequest, res: Response) => {
   const query = req.query.q as string;
-  const currentUserId = req.user?.id; 
+  const currentUserId = req.user?.id;
   entryLogger(`Searching for user with query: "${query}"`);
 
   if (!currentUserId) {
@@ -21,7 +21,7 @@ export const searchUsers = async (req: AuthRequest, res: Response) => {
   if (!query) {
     return res.json([]);
   }
-  
+
   try {
     const users = await UserService.searchUsersInDB(query, currentUserId);
     res.json(users);
@@ -93,12 +93,10 @@ export const unfollowUser = async (req: AuthRequest, res: Response) => {
   }
 };
 
-
-
 export const getPostsByUsername = async (req: AuthRequest, res: Response) => {
   const { username } = req.params;
-  const currentUserId = req.user?.id; 
-  
+  const currentUserId = req.user?.id;
+
   entryLogger(`Fetching posts for user: ${username}`);
   try {
     const posts = await PostService.getPostsByUsernameFromDB(username, currentUserId);
@@ -130,9 +128,9 @@ export const updatePrivacy = async (req: AuthRequest, res: Response) => {
   }
   try {
     const updatedUser = await UserService.updatePrivacyInDB(userId, is_private);
-    res.status(200).json({ 
-        message: 'Privacy setting updated successfully.',
-        user: updatedUser 
+    res.status(200).json({
+      message: 'Privacy setting updated successfully.',
+      user: updatedUser
     });
   } catch (error: any) {
     errorLogger(error, `Failed to update privacy for user: ${userId}`);
@@ -170,7 +168,7 @@ export const getRandomUsers = async (req: AuthRequest, res: Response) => {
   const userId = req.user!.id;
   entryLogger(`Fetching random user suggestions for user: ${userId}`);
   try {
-    const users = await UserService.getFollowSuggestionsFromDB(userId, 10); 
+    const users = await UserService.getFollowSuggestionsFromDB(userId, 10);
     res.json(users);
   } catch (error: any) {
     errorLogger(error, `Failed to get random users for user: ${userId}`);

@@ -21,9 +21,11 @@ export const searchUsersInDB = async (query: string, currentUserId: string): Pro
       // id: { [Op.ne]: currentUserId }
     },
     attributes: [
-      'id', 'username', 'name', 'avatar_url',
-      [Sequelize.col('created_at'), 'created_at'], 
+      'id', 'username', 'name', 'avatar_url', 'bio', 'is_verified',
+      [Sequelize.col('created_at'), 'created_at'],
       [Sequelize.col('updated_at'), 'updated_at'],
+      [Sequelize.literal(`(SELECT COUNT(*) FROM posts WHERE "posts"."user_id" = "User"."id" AND "posts"."is_published" = true)`), 'posts_count'],
+      [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."following_id" = "User"."id")`), 'followers_count'],
       [
         Sequelize.literal(`EXISTS(
           SELECT 1 FROM follows 
@@ -35,32 +37,39 @@ export const searchUsersInDB = async (query: string, currentUserId: string): Pro
     ],
     limit: 10,
   });
-  return users.map(u => u.get({ plain: true }) as unknown as PublicUser);
+  return users.map(u => {
+    const userJson = u.get({ plain: true }) as any;
+    userJson.posts_count = parseInt(userJson.posts_count, 10) || 0;
+    userJson.followers_count = parseInt(userJson.followers_count, 10) || 0;
+    return userJson as PublicUser;
+  });
 };
 
 export const getUserProfileFromDB = async (username: string, currentUserId?: string): Promise<UserProfile | null> => {
-    const user = await User.findOne({
-        where: { username },
-        attributes: {
-            include: [
-                'id', 'username', 'name', 'avatar_url', 'bio', 'is_private',
-                [Sequelize.col('created_at'), 'created_at'],
-                [Sequelize.col('updated_at'), 'updated_at'],
-                [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."following_id" = "User"."id")`), 'followers_count'],
-                [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."follower_id" = "User"."id")`), 'following_count'],
-                [Sequelize.literal(`EXISTS(SELECT 1 FROM follows WHERE "follows"."follower_id" = '${currentUserId || null}' AND "follows"."following_id" = "User"."id")`), 'is_following']
-            ]
-        },
-        group: ['User.id']
-    });
+  const user = await User.findOne({
+    where: { username },
+    attributes: {
+      include: [
+        'id', 'username', 'name', 'avatar_url', 'bio', 'is_private', 'is_verified',
+        [Sequelize.col('created_at'), 'created_at'],
+        [Sequelize.col('updated_at'), 'updated_at'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM posts WHERE "posts"."user_id" = "User"."id" AND "posts"."is_published" = true)`), 'posts_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."following_id" = "User"."id")`), 'followers_count'],
+        [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."follower_id" = "User"."id")`), 'following_count'],
+        [Sequelize.literal(`EXISTS(SELECT 1 FROM follows WHERE "follows"."follower_id" = '${currentUserId || null}' AND "follows"."following_id" = "User"."id")`), 'is_following']
+      ]
+    },
+    group: ['User.id']
+  });
 
-    if (!user) return null;
-    
-    const userJson = user.get({ plain: true }) as any;
-    userJson.followers_count = parseInt(userJson.followers_count, 10);
-    userJson.following_count = parseInt(userJson.following_count, 10);
-    
-    return userJson as UserProfile;
+  if (!user) return null;
+
+  const userJson = user.get({ plain: true }) as any;
+  userJson.posts_count = parseInt(userJson.posts_count, 10) || 0;
+  userJson.followers_count = parseInt(userJson.followers_count, 10) || 0;
+  userJson.following_count = parseInt(userJson.following_count, 10) || 0;
+
+  return userJson as UserProfile;
 };
 
 export const getPostsByUsernameFromDB = async (username: string, currentUserId?: string): Promise<PostType[]> => {
@@ -70,7 +79,7 @@ export const getPostsByUsernameFromDB = async (username: string, currentUserId?:
       model: User,
       as: 'author',
       where: { username },
-      attributes: ['id', 'username', 'name', 'avatar_url'] 
+      attributes: ['id', 'username', 'name', 'avatar_url']
     }],
     attributes: {
       include: [
@@ -94,7 +103,7 @@ export const getPostsByUsernameFromDB = async (username: string, currentUserId?:
     },
     order: [[Sequelize.col('Post.created_at'), 'DESC']]
   });
-  return posts.map(p => p.get({ plain: true }) as PostType);
+  return posts.map(p => p.get({ plain: true }) as unknown as PostType);
 };
 
 
@@ -107,15 +116,22 @@ export const getFollowSuggestionsFromDB = async (userId: string, limit: number =
       }
     },
     attributes: [
-        'id', 'username', 'name', 'avatar_url', 
-        [Sequelize.col('created_at'), 'created_at'], 
-        [Sequelize.col('updated_at'), 'updated_at']
+      'id', 'username', 'name', 'avatar_url', 'bio', 'is_verified',
+      [Sequelize.col('created_at'), 'created_at'],
+      [Sequelize.col('updated_at'), 'updated_at'],
+      [Sequelize.literal(`(SELECT COUNT(*) FROM posts WHERE "posts"."user_id" = "User"."id" AND "posts"."is_published" = true)`), 'posts_count'],
+      [Sequelize.literal(`(SELECT COUNT(*) FROM follows WHERE "follows"."following_id" = "User"."id")`), 'followers_count'],
     ],
     // order: [Sequelize.fn('RANDOM')],
     limit
   });
 
-  return suggestions.map(u => u.get({ plain: true }) as unknown as PublicUser);
+  return suggestions.map(u => {
+    const userJson = u.get({ plain: true }) as any;
+    userJson.posts_count = parseInt(userJson.posts_count, 10) || 0;
+    userJson.followers_count = parseInt(userJson.followers_count, 10) || 0;
+    return userJson as PublicUser;
+  });
 };
 
 export const getFollowersFromDB = async (username: string): Promise<PublicUser[]> => {
@@ -150,7 +166,7 @@ export const getFollowingFromDB = async (username: string): Promise<PublicUser[]
   return following.map(f => (f as any).following.toJSON() as PublicUser);
 };
 
-export const updateUserProfileInDB = async (userId: number, data: { name?: string; bio?: string; avatar_url?: string }): Promise<Omit<UserAttributes, 'password'>> => {
+export const updateUserProfileInDB = async (userId: string, data: { name?: string; bio?: string; avatar_url?: string }): Promise<Omit<UserAttributes, 'password'>> => {
   const user = await User.findByPk(userId);
   if (!user) throw new Error('User not found');
 
@@ -161,25 +177,25 @@ export const updateUserProfileInDB = async (userId: number, data: { name?: strin
 };
 
 export const updatePrivacyInDB = async (userId: string, isPrivate: boolean): Promise<Omit<UserAttributes, 'password'>> => {
-    const user = await User.findByPk(userId);
-    if (!user) throw new Error("User not found");
+  const user = await User.findByPk(userId);
+  if (!user) throw new Error("User not found");
 
-    await user.update({ is_private: isPrivate });
-    const { password, ...safeUser } = user.toJSON();
-    return safeUser;
+  await user.update({ is_private: isPrivate });
+  const { password, ...safeUser } = user.toJSON();
+  return safeUser;
 };
 
-export const followUserInDB = async (followerId: number, followingId: number): Promise<void> => {
+export const followUserInDB = async (followerId: string, followingId: string): Promise<void> => {
   await Follow.findOrCreate({
     where: { follower_id: followerId, following_id: followingId }
   });
   await createNotification(followingId, followerId, 'follow');
 
   console.log(`User ${followerId} followed user ${followingId}`);
-  
+
 };
 
-export const unfollowUserInDB = async (followerId: number, followingId: number): Promise<void> => {
+export const unfollowUserInDB = async (followerId: string, followingId: string): Promise<void> => {
   await Follow.destroy({
     where: { follower_id: followerId, following_id: followingId }
   });

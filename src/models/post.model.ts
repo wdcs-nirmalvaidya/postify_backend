@@ -10,10 +10,13 @@ export interface PostAttributes {
   title: string;
   content_text: string | null;
   image_url: string | null;
+  location: string | null;
+  tags: string[] | null;
+  song: string | null;
   is_published: boolean;
 }
 
-interface PostCreationAttributes extends Optional<PostAttributes, 'id' | 'content_text' | 'image_url' | 'is_published'> {}
+interface PostCreationAttributes extends Optional<PostAttributes, 'id' | 'content_text' | 'image_url' | 'location' | 'tags' | 'song' | 'is_published'> { }
 
 class Post extends Model<PostAttributes, PostCreationAttributes> implements PostAttributes {
   public id!: string;
@@ -22,6 +25,9 @@ class Post extends Model<PostAttributes, PostCreationAttributes> implements Post
   public title!: string;
   public content_text!: string | null;
   public image_url!: string | null;
+  public location!: string | null;
+  public tags!: string[] | null;
+  public song!: string | null;
   public is_published!: boolean;
 
   public readonly createdAt!: Date;
@@ -38,7 +44,7 @@ Post.init({
     type: DataTypes.UUID,
     allowNull: false,
     references: {
-      model: User, 
+      model: User,
       key: 'id',
     },
   },
@@ -46,7 +52,7 @@ Post.init({
     type: DataTypes.UUID,
     allowNull: false,
     references: {
-      model: Category, 
+      model: Category,
       key: 'id',
     },
   },
@@ -60,6 +66,19 @@ Post.init({
   },
   image_url: {
     type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  location: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+  tags: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: []
+  },
+  song: {
+    type: DataTypes.STRING,
     allowNull: true,
   },
   is_published: {

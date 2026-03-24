@@ -7,5 +7,16 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true
-  }
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "**/*.spec.ts",
+    "debug_chat.ts",
+    "test_get_messages.ts",
+    "test_send_message.ts",
+    "test_get_conversations.ts",
+    "check-db.ts"
+  ]
 }
